@@ -1178,6 +1178,14 @@
       <input type="number" inputmode="numeric" class="row__narrow" data-bind-suffix="total" data-type="number" placeholder="0" aria-label="Resource total">
       <button type="button" class="row__remove" data-action="remove-row" data-list="resources" aria-label="Remove resource">✕</button>
     </span>
+    <!-- Edit-only, on a line of its own under the counts, like the inventory row's "Attuned":
+         whether a long rest refills this row is set once, where the row is set up, and a 44px
+         tick on every row in play would be chrome nobody uses mid-fight. Unticked is the
+         default and means what it always has — a long rest refills it. -->
+    <label class="row__keeppick">
+      <input type="checkbox" data-bind-suffix="keepOnRest" data-type="checkbox">
+      <span>Not refilled by a long rest</span>
+    </label>
   </li>
 </template>
 

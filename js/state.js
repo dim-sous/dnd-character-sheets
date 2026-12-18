@@ -307,6 +307,8 @@ export function setSlotsUsed(level, used) {
  * rest (Channel Divinity, a Warlock's slots) comes back on a long one too, so refilling them all
  * is right for every class. What it can get wrong is a non-class row someone keeps in the
  * same tile — an item that recharges at dawn — and that stays a hand edit, like everything here.
+ * A row that must never be refilled (a curse that only worsens) carries `keepOnRest`, ticked
+ * under Edit, and `rules.restoreResources` leaves it alone.
  */
 export function longRest() {
   const char = getActive();

@@ -229,5 +229,10 @@ export const ROW_TEMPLATES = {
   // added by hand is almost always at least one die, a blank resource is a blank resource.
   // `remaining` is NOT clamped to `total` anywhere (hitDice isn't either): a total of 0 means
   // "not tracked", the same contract Max HP has, and clamping would be a rule.
-  resources: () => ({ name: '', remaining: 0, total: 0 }),
+  // `keepOnRest`: a long rest leaves this row as it is instead of refilling it — for a count
+  // that is not a class resource at all and only ever climbs or is spent for good (a curse's
+  // level, a wound, a quest item's charges that never come back). Setup data like a spell's
+  // `alwaysPrepared`: ticked under Edit, false by default, so every existing row keeps the
+  // refill it has had since 2026-10-21. Additive: a file without the key reads it as false.
+  resources: () => ({ name: '', remaining: 0, total: 0, keepOnRest: false }),
 };

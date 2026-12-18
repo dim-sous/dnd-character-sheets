@@ -476,5 +476,7 @@ The two behaviours it *does* encode, both overridable by hand:
   at zero.
 - **Long rest** (behind a confirm) applies the full 2024 recovery: HP to max, temp HP,
   death saves and concentration cleared, all spent Hit Point Dice back, every class
-  resource refilled, exhaustion down one, and all spell slots reset. Every field stays
+  resource refilled, exhaustion down one, and all spell slots reset. A resource row ticked
+  **Not refilled by a long rest** (under Edit) is left as it is — for a count that only climbs
+  or never comes back, such as a curse's level or an item's last charges. Every field stays
   hand-editable — the DM rules, not the app.
