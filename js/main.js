@@ -423,7 +423,8 @@ const ACTIONS = {
     // current that sits above max, so promising a set-to-max would now misdescribe it.
     const ok = await askConfirm({
       title: 'Take a long rest?',
-      body: 'Restores lost HP, recovers all your Hit Point Dice, refills your class resources, '
+      body: 'Restores lost HP, recovers all your Hit Point Dice, refills your class resources '
+        + '(except any marked to keep), '
         + 'reduces exhaustion by 1, clears temp HP and death saves, and resets spell slots.',
       confirmLabel: 'Take long rest',
       danger: false,
@@ -440,7 +441,10 @@ const ACTIONS = {
       // player checks. Resources are named only when there are some to name.
       const char = state.getActive();
       const max = char && Number(char.hp.max) > 0 ? ` of ${char.hp.max}` : '';
-      const restored = char?.resources?.length ? 'Hit dice and class resources restored.' : 'Hit dice restored.';
+      // A row marked keepOnRest was not touched, so it is not "restored" either: name the
+      // resources only when at least one of them was refilled.
+      const restored = char?.resources?.some((row) => !row.keepOnRest)
+        ? 'Hit dice and class resources restored.' : 'Hit dice restored.';
       announcePlay(
         `Long rest taken. Hit points ${char ? char.hp.current : 0}${max}. `
         + `Temp HP, death saves and concentration cleared. ${restored}`,

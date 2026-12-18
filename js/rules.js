@@ -579,10 +579,16 @@ export function restoreHitDice(pools) {
  * tracked", never "a ceiling of zero", #106), so it is left as it is rather than "refilled" to
  * nothing; and a hand-set count above its total is kept, because a rest never takes anything away
  * (#107). New rows; never mutates.
+ *
+ * A row the player has marked `keepOnRest` is left exactly as it is. That is for the rows the
+ * paragraph above calls a hand edit: a count kept in this tile that is not a class resource and
+ * that a rest must not touch — a curse's level climbing toward its end, an item whose charges
+ * never return. Marking it is the player's call, under Edit; the app still knows no class.
  */
 export function restoreResources(rows) {
   return rows.map((row) => {
     const total = num(row.total);
+    if (row.keepOnRest) return { ...row };
     return total > 0 ? { ...row, remaining: Math.max(num(row.remaining), total) } : { ...row };
   });
 }

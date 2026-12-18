@@ -580,6 +580,18 @@ describe('restoreResources');
     { name: 'Channel Divinity', remaining: 2, total: 2 });
   is('an empty list stays empty', rules.restoreResources([]), []);
 
+  // A row marked keepOnRest is not a class resource, so the rest leaves it exactly as it is —
+  // spent, partly spent or untracked alike.
+  is('a kept row is not refilled', one({ name: 'Rot', remaining: 2, total: 4, keepOnRest: true }).remaining, 2);
+  is('a kept row stays spent', one({ name: 'Charges', remaining: 0, total: 3, keepOnRest: true }).remaining, 0);
+  is('a kept row comes back whole', one({ name: 'Rot', remaining: 1, total: 4, keepOnRest: true }),
+    { name: 'Rot', remaining: 1, total: 4, keepOnRest: true });
+  is('kept and refilled rows side by side', rules.restoreResources([
+    { name: 'Rage', remaining: 0, total: 3, keepOnRest: false },
+    { name: 'Rot', remaining: 1, total: 4, keepOnRest: true },
+  ]).map((r) => r.remaining), [3, 1]);
+  is('an unticked row is refilled as before', one({ name: 'Rage', remaining: 0, total: 3, keepOnRest: false }).remaining, 3);
+
   // Pure — does not mutate the rows passed in, the untracked ones included.
   is('does not mutate input', (() => {
     const rows = [{ name: 'Rage', remaining: 0, total: 3 }, { name: 'Lucky', remaining: 2, total: 0 }];
@@ -831,7 +843,7 @@ describe('class resources (#140)');
   // A blank character has none. Most characters will stay that way, so this is the shape the
   // empty-state hint renders against, not an edge case.
   is('blank character starts with no resources', blankCharacter().resources, []);
-  is('row template', ROW_TEMPLATES.resources(), { name: '', remaining: 0, total: 0 });
+  is('row template', ROW_TEMPLATES.resources(), { name: '', remaining: 0, total: 0, keepOnRest: false });
 
   // The migration that matters, and the whole reason this needed no SCHEMA_VERSION bump: every
   // file written before #140 lacks the key entirely. normalizeRows maps a non-array to [], so
@@ -841,21 +853,21 @@ describe('class resources (#140)');
   is('resources non-array → []', normalizeCharacter({ resources: {} }).resources, []);
   is('resources null → []', normalizeCharacter({ resources: null }).resources, []);
   is('garbage row → template', normalizeCharacter({ resources: ['nope'] }).resources[0],
-    { name: '', remaining: 0, total: 0 });
+    { name: '', remaining: 0, total: 0, keepOnRest: false });
 
   is('row preserved', normalizeCharacter({ resources: [{ name: 'Rage', remaining: 2, total: 3 }] }).resources[0],
-    { name: 'Rage', remaining: 2, total: 3 });
+    { name: 'Rage', remaining: 2, total: 3, keepOnRest: false });
   is('several rows keep their order',
     normalizeCharacter({ resources: [{ name: 'Rage' }, { name: 'Ki' }] }).resources.map((r) => r.name),
     ['Rage', 'Ki']);
   // Template-driven backfill, exactly like the feature rows above: a hand-written file holding
   // only a name gets the two counts for free.
   is('name-only row backfills its counts', normalizeCharacter({ resources: [{ name: 'Ki' }] }).resources[0],
-    { name: 'Ki', remaining: 0, total: 0 });
+    { name: 'Ki', remaining: 0, total: 0, keepOnRest: false });
   // The counts are numbers, so a hand-edited string coerces (num()) rather than being kept as
   // text — the opposite of `feature.level`, which is free text on purpose.
   is('string counts coerce to numbers', normalizeCharacter({ resources: [{ name: 'Ki', remaining: '4', total: '5' }] }).resources[0],
-    { name: 'Ki', remaining: 4, total: 5 });
+    { name: 'Ki', remaining: 4, total: 5, keepOnRest: false });
   is('unparseable count falls back to 0', normalizeCharacter({ resources: [{ name: 'Ki', remaining: 'lots' }] }).resources[0].remaining, 0);
   // A numeric name is coerced the other way, the same as every other string field.
   is('numeric name becomes a string', normalizeCharacter({ resources: [{ name: 7 }] }).resources[0].name, '7');
@@ -863,7 +875,7 @@ describe('class resources (#140)');
   // what makes a future `recovery` field additive rather than a migration — and what guarantees
   // a hand-edited file cannot smuggle state past the shape.
   is('unknown row keys are dropped', Object.keys(normalizeCharacter({ resources: [{ name: 'X', recovery: 'long' }] }).resources[0]),
-    ['name', 'remaining', 'total']);
+    ['name', 'remaining', 'total', 'keepOnRest']);
 
   // NOT clamped, unlike deathSaves / exhaustion / spell slots. Those have a fixed number of pips
   // and an out-of-range import renders a state the UI cannot undo; a resource is two typed
@@ -872,7 +884,7 @@ describe('class resources (#140)');
   is('remaining above total is preserved, not clamped',
     normalizeCharacter({ resources: [{ name: 'Rage', remaining: 9, total: 3 }] }).resources[0].remaining, 9);
   is('an untracked total stays 0 with a live remaining',
-    normalizeCharacter({ resources: [{ name: 'Luck', remaining: 3, total: 0 }] }).resources[0], { name: 'Luck', remaining: 3, total: 0 });
+    normalizeCharacter({ resources: [{ name: 'Luck', remaining: 3, total: 0 }] }).resources[0], { name: 'Luck', remaining: 3, total: 0, keepOnRest: false });
   is('a negative count is preserved', normalizeCharacter({ resources: [{ name: 'X', remaining: -1 }] }).resources[0].remaining, -1);
 
   // A pre-#140 backup must still import, and a #140 file must round-trip through parseStored.
@@ -883,7 +895,20 @@ describe('class resources (#140)');
     characters: [{ name: 'Barb', resources: [{ name: 'Rage', remaining: 1, total: 3 }] }],
   });
   is('a #140 backup round-trips', parseStored(withFile).characters[0].resources,
-    [{ name: 'Rage', remaining: 1, total: 3 }]);
+    [{ name: 'Rage', remaining: 1, total: 3, keepOnRest: false }]);
+
+  // keepOnRest: a long rest leaves the row alone. Additive like `alwaysPrepared` — every row saved
+  // before it existed reads it as false and keeps the refill it has always had.
+  is('keepOnRest absent → false', normalizeCharacter({ resources: [{ name: 'Rage', remaining: 1, total: 3 }] }).resources[0].keepOnRest, false);
+  is('keepOnRest true is kept', normalizeCharacter({ resources: [{ name: 'Rot', remaining: 2, total: 4, keepOnRest: true }] }).resources[0].keepOnRest, true);
+  is('a hand-edited 1 / 0 coerces to true / false',
+    normalizeCharacter({ resources: [{ name: 'A', keepOnRest: 1 }, { name: 'B', keepOnRest: 0 }] }).resources.map((r) => r.keepOnRest), [true, false]);
+  const keptFile = JSON.stringify({
+    schemaVersion: SCHEMA_VERSION,
+    characters: [{ name: 'Drow', resources: [{ name: 'Rot', remaining: 2, total: 4, keepOnRest: true }] }],
+  });
+  is('a kept row round-trips', parseStored(keptFile).characters[0].resources,
+    [{ name: 'Rot', remaining: 2, total: 4, keepOnRest: true }]);
 }
 
 /* ------------------------------------- normalizeCharacter spell slots */
@@ -976,8 +1001,8 @@ describe('keepPlayState');
   is('kept: concentration and inspiration', [r.concentration, r.heroicInspiration], [true, true]);
   is('HP: current kept as it was, not raised with the new max', r.hp, { max: 28, current: 15, temp: 3 });
   is('Hit Point Dice: remaining kept as it was under the new total', r.hitDice[0], { size: 'd8', total: 4, remaining: 1 });
-  is('resource matched by name, case and spaces aside: remaining kept as it was', r.resources[0], { name: 'channel divinity ', remaining: 1, total: 3 });
-  is('resource only the file has comes in as the file has it', r.resources[1], { name: 'Brand New', remaining: 2, total: 2 });
+  is('resource matched by name, case and spaces aside: remaining kept as it was', r.resources[0], { name: 'channel divinity ', remaining: 1, total: 3, keepOnRest: false });
+  is('resource only the file has comes in as the file has it', r.resources[1], { name: 'Brand New', remaining: 2, total: 2, keepOnRest: false });
   is('resource only the device had is gone', r.resources.length, 2);
   is('slots: used carries per level', [r.spellcasting.slots[1], r.spellcasting.slots[2]], [{ total: 4, used: 3 }, { total: 3, used: 1 }]);
   is('prepared tick carried by spell name', r.spellcasting.spells[0].prepared, true);
@@ -1009,6 +1034,14 @@ describe('keepPlayState');
     normalizeCharacter({ resources: [{ name: 'Rage', total: 3, remaining: 3 }] }),
   ).resources[0].remaining;
   is('resource untracked on the device (total 0) → remaining kept', res, 1);
+
+  // keepOnRest is setup, like a spell's alwaysPrepared: it comes with the build in the file, while
+  // the count stays the device's.
+  const kept = keepPlayState(
+    normalizeCharacter({ resources: [{ name: 'Rot', total: 4, remaining: 2, keepOnRest: false }] }),
+    normalizeCharacter({ resources: [{ name: 'Rot', total: 4, remaining: 0, keepOnRest: true }] }),
+  ).resources[0];
+  is('keepOnRest comes from the file, the count from the device', [kept.keepOnRest, kept.remaining], [true, 2]);
 }
 
 /* --------------------------------------- parseStored (more shapes) */

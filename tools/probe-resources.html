@@ -12,6 +12,8 @@
       contract — get it wrong and either a resource cannot be spent without pressing Edit, or a
       mis-tap mid-fight silently rewrites the pool's size (the Max HP rule, #65);
     - a real keystroke in `remaining` reaches state and survives the debounce;
+    - a row ticked "Not refilled by a long rest" (keepOnRest) is the exception: Edit-gated,
+      stored on its own row, and left alone by the rest (section 5b);
     - A LONG REST REFILLS THEM. #140 shipped the opposite — a rest left resources alone — and
       this probe guarded that; the owner reversed it on 2026-10-21. The arithmetic is
       rules.restoreResources, covered by the pure suite; what only this page can see is that
@@ -140,7 +142,7 @@ try {
   field(0, 'remaining').blur();
   await wait(600);   // longer than the 400ms save debounce
   ok('the typed row reached storage',
-    JSON.stringify(stored().resources) === JSON.stringify([{ name: 'Rage', remaining: 3, total: 3 }]),
+    JSON.stringify(stored().resources) === JSON.stringify([{ name: 'Rage', remaining: 3, total: 3, keepOnRest: false }]),
     JSON.stringify(stored().resources));
   // The other half of the migration: the record written back now carries the key the seed
   // lacked, so the next load has nothing left to migrate.
@@ -224,6 +226,56 @@ try {
     `"${field(0, 'remaining').value}"`);
   ok('the rest is announced with the resources in it', /class resources restored/.test(
     d.getElementById('play-status').textContent), `"${d.getElementById('play-status').textContent.trim()}"`);
+
+  /* ---- 5b. a row marked "Not refilled by a long rest" keeps its count ------- */
+  // For a count that is not a class resource at all and must survive a rest (a curse's level,
+  // an item's charges that never return). The arithmetic is in the pure suite; what only this
+  // page can see is the tick reaching the row, being Edit-gated, and longRest() honouring it.
+
+  const keepTick = (i) => field(i, 'keepOnRest');
+  const shown = (el) => Boolean(el) && el.closest('label').checkVisibility();
+  ok('the rest tick exists on the row', Boolean(keepTick(0)));
+  ok('the rest tick is hidden in play', !shown(keepTick(0)));
+  editBtn.click();
+  await wait(250);
+  ok('...and shown under Edit', shown(keepTick(0)));
+
+  addBtn.click();
+  await wait(350);
+  type(field(1, 'name'), 'Rot'); field(1, 'name').blur();
+  type(field(1, 'total'), '4'); field(1, 'total').blur();
+  type(field(1, 'remaining'), '2'); field(1, 'remaining').blur();
+  keepTick(1).click();
+  // Spend the first row again, so the rest has something to refill beside the kept one.
+  type(field(0, 'remaining'), '1'); field(0, 'remaining').blur();
+  await wait(600);
+  ok('the tick is stored on that row only',
+    stored().resources[1].keepOnRest === true && stored().resources[0].keepOnRest === false,
+    JSON.stringify(stored().resources));
+
+  editBtn.click();
+  await wait(250);
+  d.querySelector('#panel-combat [data-object="rest"] [data-action="long-rest"]').click();
+  const promisedKeep = d.getElementById('confirm-body').textContent;
+  d.querySelector('#confirm-dialog [data-answer="confirm"]').click();
+  await wait(700);
+  ok('the question says marked rows are kept', /except any marked to keep/.test(promisedKeep),
+    JSON.stringify(promisedKeep));
+  ok('the unmarked row is refilled', stored().resources[0].remaining === 3,
+    `remaining = ${stored().resources[0].remaining}`);
+  ok('the marked row keeps its count', stored().resources[1].remaining === 2,
+    `remaining = ${stored().resources[1].remaining}, expected 2`);
+  ok('...and the field on screen still shows it', field(1, 'remaining').value === '2',
+    `"${field(1, 'remaining').value}"`);
+
+  // Put the tile back the way section 6 expects it: one row, play mode.
+  editBtn.click();
+  await wait(250);
+  rows()[1].querySelector('[data-action="remove-row"]').click();
+  await wait(600);
+  editBtn.click();
+  await wait(250);
+  ok('back to one row for the next section', stored().resources.length === 1, `${stored().resources.length} rows`);
 
   /* ---- 6. rows are removable, and the empty state comes back ---------------- */
 

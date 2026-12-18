@@ -1869,6 +1869,16 @@ details[open] > .conditions__summary .conditions__marker { transform: rotate(90d
    rather than to two digits. Two classes (0,2,0) to outrank `input[type="number"]` (0,1,1). */
 .row--resource .row__narrow { width: 3.6rem; }
 
+/* The "Not refilled by a long rest" tick: Edit-only, on a line of its own under the name and the
+   counts (it is set once, where the row is set up, never mid-fight), centred under the row like
+   the rest of the tile. `flex: 1 1 100%` is what gives it the line: the row already wraps a long
+   name the same way. */
+.row__keeppick { display: none; }
+.is-editing .row__keeppick {
+  display: inline-flex; flex: 1 1 100%; justify-content: center; align-items: center;
+  gap: var(--space-2); min-height: var(--tap); cursor: pointer; font-size: var(--text-sm);
+}
+
 /* `.row__prepared` was removed here (#87): it styled the spell row's "prepared" checkbox,
    and the spell-row UI went away in #9. The `prepared` FIELD still exists in the model so
    saved data keeps round-tripping (constants.js ROW_TEMPLATES, and `spells` is deliberately
@@ -2353,6 +2363,8 @@ select:disabled { appearance: none; -webkit-appearance: none; }
      which means putting back the width the item gives up for its slot, too. A spell's C and R have
      no tick to hide; they print from the same rule that keeps the slot. */
   .row__attunepick { display: none !important; }
+  /* The rest tick is setup chrome too: paper never shows it. */
+  .row__keeppick { display: none !important; }
   .is-editing .row__meta { display: inline-flex !important; }
   .is-editing .row--inventory.is-attuned .row__attuned { display: inline-block !important; }
   .is-editing .row--inventory.is-attuned > .row__primary > input:first-child {

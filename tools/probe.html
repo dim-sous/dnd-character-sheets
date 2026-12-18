@@ -141,7 +141,9 @@ try {
    */
   c.resources = [
     { name: 'Rage', remaining: 2, total: 3 },
-    { name: 'Channel Divinity: Turn Undead', remaining: 14, total: 20 },
+    // Ticked "Not refilled by a long rest", so the Edit scene measures the tick checked as well
+    // as unchecked.
+    { name: 'Channel Divinity: Turn Undead', remaining: 14, total: 20, keepOnRest: true },
   ];
   /*
    * #145: a second Hit Point Dice pool, with two-digit counts. blankCharacter() ships one d8 row,
